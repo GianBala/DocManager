@@ -36,7 +36,7 @@ jobs:
       - name: Guardar o modelo de remover fundo entre execuções
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
-          path: ${{ runner.os == 'Windows' && '~\AppData\Local\euamopdf' || '~/.cache/euamopdf' }}  # app.bg_model_path()
+          path: ${{ runner.os == 'Windows' && '~\AppData\Local\docmanager' || '~/.cache/docmanager' }}  # app.bg_model_path()
           key: modelo-isnet-60920e99c454
       - name: Baixar o modelo de remover fundo (170 MB, só sem cache)
         run: python -c "import app; p = app.bg_model_path(); p.exists() or app.download_bg_model(p)"

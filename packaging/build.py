@@ -1,7 +1,7 @@
-"""Gera o EuAmoPDF num arquivo só, com o Python e tudo o que o app usa embutido:
+"""Gera o DocManager num arquivo só, com o Python e tudo o que o app usa embutido:
 
-    Linux:   dist/EuAmoPDF.AppImage
-    Windows: dist/EuAmoPDF.exe
+    Linux:   dist/DocManager.AppImage
+    Windows: dist/DocManager.exe
 
     pip install -r requirements-build.txt
     python packaging/build.py
@@ -47,10 +47,10 @@ RUNTIME = ('https://github.com/AppImage/type2-runtime/releases/download/20251108
 # Terminal=true: o app não tem janela própria, e o terminal é como se fecha (igual ao console no Windows)
 DESKTOP = """[Desktop Entry]
 Type=Application
-Name=EuAmoPDF
+Name=DocManager
 Comment=Ferramentas de PDF que rodam no seu computador
-Exec=EuAmoPDF
-Icon=euamopdf
+Exec=DocManager
+Icon=docmanager
 Categories=Office;Utility;
 Terminal=true
 """
@@ -77,7 +77,7 @@ def download(url, path, digest):
 def pyinstaller(dist, mode, tessdata, model):
     """O modelo, os idiomas do OCR, a cadeia do gov.br e a interface vão para dentro; o app os acha por app.bundled()."""
     data = [(ROOT / 'templates', 'templates'), (ROOT / 'static', 'static'), (ROOT / 'certs', 'certs'), (tessdata, 'tessdata'), (model, '.')]
-    cmd = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--name', 'EuAmoPDF', mode,
+    cmd = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--name', 'DocManager', mode,
            '--distpath', str(dist), '--workpath', str(BUILD / 'pyinstaller'), '--specpath', str(BUILD)]
     if WINDOWS:
         cmd += ['--icon', str(ICON)]
@@ -87,19 +87,19 @@ def pyinstaller(dist, mode, tessdata, model):
 
 
 def build_appimage(tessdata, model):
-    appdir = BUILD / 'EuAmoPDF.AppDir'
+    appdir = BUILD / 'DocManager.AppDir'
     shutil.rmtree(appdir, ignore_errors=True)
     pyinstaller(appdir / 'usr' / 'bin', '--onedir', tessdata, model)  # sem descompactar a cada abertura
     run = appdir / 'AppRun'
     shutil.copy(ROOT / 'packaging' / 'AppRun', run)
     run.chmod(0o755)
-    (appdir / 'euamopdf.desktop').write_text(DESKTOP)
-    shutil.copy(ICON, appdir / 'euamopdf.png')
+    (appdir / 'docmanager.desktop').write_text(DESKTOP)
+    shutil.copy(ICON, appdir / 'docmanager.png')
     smoke_test(run)  # o mesmo binário e AppRun que vão no AppImage, sem extrair 570 MB em /tmp a cada teste
     tool = download(APPIMAGETOOL[0], BUILD / 'appimagetool-1.9.1', APPIMAGETOOL[1])
     tool.chmod(0o755)
     runtime = download(RUNTIME[0], BUILD / 'runtime-20251108', RUNTIME[1])
-    out = DIST / 'EuAmoPDF.AppImage'
+    out = DIST / 'DocManager.AppImage'
     # EXTRACT_AND_RUN: roda a ferramenta (que também é um AppImage) sem precisar do FUSE; sem o
     # --runtime-file, ela baixaria a versão do dia do runtime
     # Grava ao lado e troca o nome no fim: o Linux não deixa regravar um AppImage aberto ("Text file busy"), e o
@@ -114,7 +114,7 @@ def build_appimage(tessdata, model):
 
 def build_exe(tessdata, model):
     pyinstaller(BUILD / 'pyinstaller-dist', '--onefile', tessdata, model)
-    out = Path(shutil.move(BUILD / 'pyinstaller-dist' / 'EuAmoPDF.exe', DIST / 'EuAmoPDF.exe'))
+    out = Path(shutil.move(BUILD / 'pyinstaller-dist' / 'DocManager.exe', DIST / 'DocManager.exe'))
     smoke_test(out)
     return out
 

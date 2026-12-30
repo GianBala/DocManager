@@ -2073,7 +2073,7 @@ def bg_model_path():
     if path := bundled('isnet-general-use.onnx'):
         return path
     base = os.environ.get('LOCALAPPDATA') or os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache'
-    return Path(base) / 'euamopdf' / 'isnet-general-use.onnx'
+    return Path(base) / 'docmanager' / 'isnet-general-use.onnx'
 
 
 def download_bg_model(path):
@@ -2466,7 +2466,7 @@ def process_uploads(action, work):
     _, accepted, multiple = ACTIONS[action]
     files = [f for f in request.files.getlist('file') if f.filename]
     check_uploads(files, accepted, multiple)
-    with tempfile.TemporaryDirectory(prefix='euamopdf-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='docmanager-') as tmp:
         tmp = Path(tmp)
         saved = save_uploads(files, tmp)
         if any(path.stat().st_size == 0 for path, _ in saved):
@@ -2860,7 +2860,7 @@ def describe_signature(sig, validate, now, crls, check_revocation, crl_failed, c
         items.append(('Certificado', "Não avaliado: como o conteúdo não confere, o nome do assinante não está comprovado.", None))
     elif cert.issuer.native.get('organization_name') == 'Gov-Br':
         items.append(('Certificado', "O certificado diz ser de uma AC do gov.br que o app não conhece (pode ser uma AC nova, "
-                                     "e então falta atualizar o EuAmoPDF). O nome do assinante não está comprovado.", None))
+                                     "e então falta atualizar o DocManager). O nome do assinante não está comprovado.", None))
     else:
         items.append(('Certificado', "Não foi possível confirmar que o certificado é do gov.br, então o nome do assinante "
                                      "não está comprovado.", None))
@@ -2996,7 +2996,7 @@ def remove_leftovers(max_age=86400):
     meio de uma conversão não passa pela limpeza, e o documento ficava lá (no Windows, ninguém limpa).
     Só as de mais de um dia: as recentes podem ser de outra janela do app aberta."""
     limit = time.time() - max_age
-    for folder in Path(tempfile.gettempdir()).glob('euamopdf-*'):
+    for folder in Path(tempfile.gettempdir()).glob('docmanager-*'):
         try:
             if folder.is_dir() and folder.stat().st_mtime < limit:
                 shutil.rmtree(folder, ignore_errors=True)
@@ -3023,7 +3023,7 @@ if __name__ == '__main__':
             os.environ.pop('LD_LIBRARY_PATH', None)
     remove_leftovers()
     port = free_port()
-    print("O EuAmoPDF vive neste terminal: para encerrar, feche-o ou aperte Ctrl+C.")
+    print("O DocManager vive neste terminal: para encerrar, feche-o ou aperte Ctrl+C.")
     # O Timer aguarda 1 segundo para garantir que o servidor Flask já subiu
     Timer(1, webbrowser.open_new, [f"http://127.0.0.1:{port}/"]).start()
     app.run(host='127.0.0.1', port=port)

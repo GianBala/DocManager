@@ -1,6 +1,6 @@
 <div align="center">
 
-# Eu❤️PDF
+# DocManager
 
 **Ferramentas de PDF que rodam no seu computador.**<br>
 Juntar, dividir, comprimir, converter, OCR, senha e remover o fundo de imagens, sem enviar nenhum arquivo para a internet.
@@ -17,10 +17,10 @@ Juntar, dividir, comprimir, converter, OCR, senha e remover o fundo de imagens, 
 
 ---
 
-Os sites de PDF cobram pelas funções mais úteis e recebem uma cópia de tudo o que você envia: contratos, documentos pessoais, boletos. O EuAmoPDF faz o mesmo trabalho **na sua máquina**. Ele abre no navegador, mas o servidor é local, só aceita conexões do próprio computador, e cada arquivo é apagado assim que a conversão termina.
+Os sites de PDF cobram pelas funções mais úteis e recebem uma cópia de tudo o que você envia: contratos, documentos pessoais, boletos. O DocManager faz o mesmo trabalho **na sua máquina**. Ele abre no navegador, mas o servidor é local, só aceita conexões do próprio computador, e cada arquivo é apagado assim que a conversão termina.
 
 <p align="center">
-  <img src="docs/imagens/tela.png" alt="Página inicial do EuAmoPDF com as ferramentas agrupadas em Organizar, Converter para PDF, Converter de PDF, Otimizar, Imagens, Editar e Segurança" width="80%">
+  <img src="docs/imagens/tela.png" alt="Página inicial do DocManager, com a área para soltar os arquivos, a busca, as abas por categoria e os cartões das ferramentas" width="80%">
 </p>
 
 ## O que faz
@@ -94,10 +94,10 @@ No Windows, use `venv\Scripts\pip` e `venv\Scripts\python`. O navegador abre soz
 
 Para usar sem instalar Python nem nada do `pip`, baixe o arquivo do seu sistema na página de [Releases](https://github.com/GianBala/EuAmoPDF/releases). Tudo já vem dentro dele: o Python, as bibliotecas, os idiomas do OCR (português e inglês) e o modelo do Remover fundo, que então funciona offline desde a primeira vez.
 
-- **Linux:** `chmod +x EuAmoPDF.AppImage && ./EuAmoPDF.AppImage`. Com dois cliques no arquivo ele abre um terminal sozinho (usa o terminal padrão do sistema, ou o `gnome-terminal`, `konsole`, `xfce4-terminal` ou `xterm`). Se ele reclamar do FUSE, rode com `--appimage-extract-and-run` ou instale o `libfuse2`.
-- **Windows:** dê dois cliques em `EuAmoPDF.exe`. Como o arquivo não é assinado, o SmartScreen avisa: clique em **Mais informações** e depois em **Executar assim mesmo**. Ele leva alguns segundos para abrir, porque se descompacta na pasta temporária a cada vez.
+- **Linux:** `chmod +x DocManager.AppImage && ./DocManager.AppImage`. Com dois cliques no arquivo ele abre um terminal sozinho (usa o terminal padrão do sistema, ou o `gnome-terminal`, `konsole`, `xfce4-terminal` ou `xterm`). Se ele reclamar do FUSE, rode com `--appimage-extract-and-run` ou instale o `libfuse2`.
+- **Windows:** dê dois cliques em `DocManager.exe`. Como o arquivo não é assinado, o SmartScreen avisa: clique em **Mais informações** e depois em **Executar assim mesmo**. Ele leva alguns segundos para abrir, porque se descompacta na pasta temporária a cada vez.
 
-Cada release traz também o `SHA256SUMS`, com a soma de verificação dos dois arquivos. Para conferir que o arquivo baixado é o que saiu do GitHub: `sha256sum -c SHA256SUMS --ignore-missing` no Linux, ou `certutil -hashfile EuAmoPDF.exe SHA256` no Windows, comparando com a linha dele.
+Cada release traz também o `SHA256SUMS`, com a soma de verificação dos dois arquivos. Para conferir que o arquivo baixado é o que saiu do GitHub: `sha256sum -c SHA256SUMS --ignore-missing` no Linux, ou `certutil -hashfile DocManager.exe SHA256` no Windows, comparando com a linha dele.
 
 O navegador abre sozinho. O app fica preso ao terminal (a janela preta, no Windows): fechá-lo encerra o processo, e `Ctrl+C` nele também.
 
@@ -107,7 +107,7 @@ Para gerar os arquivos, o PyInstaller precisa rodar em cada sistema: o AppImage 
 
 ```bash
 pip install -r requirements-build.txt
-python packaging/build.py    # cria dist/EuAmoPDF.AppImage (Linux) ou dist/EuAmoPDF.exe (Windows)
+python packaging/build.py    # cria dist/DocManager.AppImage (Linux) ou dist/DocManager.exe (Windows)
 ```
 
 No fim, o script abre o arquivo pronto e converte alguns documentos de teste, para o build falhar se faltar algo dentro dele. O workflow [Executáveis](.github/workflows/executaveis.yml) faz isso nos dois sistemas: uma tag `v*` publica os dois arquivos em Releases, e **Actions → Executáveis → Run workflow** os deixa como artefatos do run.
@@ -123,7 +123,7 @@ A maior parte das ferramentas funciona só com o que o `pip` instala. Duas preci
 
 No Windows, o LibreOffice e o Tesseract são encontrados na pasta padrão de instalação (`Program Files`), mesmo fora do `PATH`.
 
-O **Remover fundo** não precisa de nada a instalar: na primeira vez, o app baixa sozinho o modelo de IA ([ISNet](https://github.com/xuebinqin/DIS), 170 MB) para `~/.cache/euamopdf` no Linux ou `%LOCALAPPDATA%\euamopdf` no Windows, e confere o arquivo pelo SHA-256. Depois disso funciona sem internet, e as imagens nunca saem do computador. No [executável](#executável-appimage-e-exe) o modelo já vem dentro. O modelo usa cerca de 800 MB de memória enquanto trabalha e leva por volta de 1 segundo por foto.
+O **Remover fundo** não precisa de nada a instalar: na primeira vez, o app baixa sozinho o modelo de IA ([ISNet](https://github.com/xuebinqin/DIS), 170 MB) para `~/.cache/docmanager` no Linux ou `%LOCALAPPDATA%\docmanager` no Windows, e confere o arquivo pelo SHA-256. Depois disso funciona sem internet, e as imagens nunca saem do computador. No [executável](#executável-appimage-e-exe) o modelo já vem dentro. O modelo usa cerca de 800 MB de memória enquanto trabalha e leva por volta de 1 segundo por foto.
 
 ## Como funciona
 

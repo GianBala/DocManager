@@ -19,13 +19,13 @@ import pymupdf
 import pytest
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-import app as euamopdf
+import app as docmanager
 import pki as certs
 
 
 @pytest.fixture
 def client():
-    return euamopdf.app.test_client()
+    return docmanager.app.test_client()
 
 
 def noise(size, sigma, seed=0):
@@ -259,7 +259,7 @@ def make_scanned_pdf(text, rotation=0):
 
 
 needs_tesseract = pytest.mark.skipif(
-    not (euamopdf.find_tessdata() and Path(euamopdf.find_tessdata(), "por.traineddata").exists()),
+    not (docmanager.find_tessdata() and Path(docmanager.find_tessdata(), "por.traineddata").exists()),
     reason="Tesseract com português não instalado")
 
 
@@ -277,7 +277,7 @@ def test_ocr_makes_scanned_text_searchable(client, rotation):
 
 def test_invisible_text_ignores_degenerate_ocr_boxes():
     page = pymupdf.open().new_page()
-    euamopdf.add_invisible_text(page, [(10, 10, 10, 20, "vazia", 0, 0, 0), (10, 20, 50, 20, "achatada", 0, 1, 0),
+    docmanager.add_invisible_text(page, [(10, 10, 10, 20, "vazia", 0, 0, 0), (10, 20, 50, 20, "achatada", 0, 1, 0),
                                        (10, 30, 60, 45, "certa", 0, 2, 0)])
     assert page.get_text().split() == ["certa"]
 
@@ -290,7 +290,7 @@ def test_ocr_skips_pages_that_already_have_text(client):
 
 
 def test_ocr_without_tesseract_explains_what_to_install(client, monkeypatch):
-    monkeypatch.setattr(euamopdf, "find_tessdata", lambda: None)
+    monkeypatch.setattr(docmanager, "find_tessdata", lambda: None)
     r = post(client, "ocr-pdf", ("scan.pdf", make_pdf()))
     assert r.status_code == 400
     assert "Tesseract" in r.get_data(as_text=True)
@@ -602,7 +602,7 @@ def test_image_estimate_is_close_to_the_real_result(client, form):
 
 
 def test_image_estimate_samples_at_least_three_images(client, monkeypatch):
-    monkeypatch.setattr(euamopdf, "ESTIMATE_SECONDS", 0)  # prazo esgotado já na primeira imagem
+    monkeypatch.setattr(docmanager, "ESTIMATE_SECONDS", 0)  # prazo esgotado já na primeira imagem
     files = [("foto.jpg", make_photo((1600, 1200))), ("logo.png", make_photo((600, 600), fmt="PNG", mode="RGBA"))]
     form = {"image_level": "forte", "image_format": "webp"}
     body = estimate(client, "compress-image", *files, **form).get_json()
@@ -660,8 +660,8 @@ def test_estimate_rejects_what_the_tool_would_reject(client, action, files, stat
 
 
 def test_spread_picks_items_across_the_list():
-    assert euamopdf.spread(list(range(10)), 3) == [0, 3, 6]
-    assert euamopdf.spread([1, 2], 3) == [1, 2]
+    assert docmanager.spread(list(range(10)), 3) == [0, 3, 6]
+    assert docmanager.spread([1, 2], 3) == [1, 2]
 
 
 # --- Remover fundo ---
@@ -683,7 +683,7 @@ class FakeModel:
 
 @pytest.fixture
 def fake_model(monkeypatch):
-    monkeypatch.setattr(euamopdf, "_bg_session", FakeModel())
+    monkeypatch.setattr(docmanager, "_bg_session", FakeModel())
 
 
 def remove_bg(client, *files, **form):
@@ -750,7 +750,7 @@ def test_remove_background_keeps_existing_transparency(client, fake_model):
 
 
 def test_remove_background_many_images_and_no_subject(client, monkeypatch):
-    monkeypatch.setattr(euamopdf, "_bg_session", FakeModel(found=False))
+    monkeypatch.setattr(docmanager, "_bg_session", FakeModel(found=False))
     r = remove_bg(client, ("a.jpg", make_photo((300, 200))), ("a.jpg", make_photo((200, 300))))
     assert sorted(unzip(r.data)) == ["a_sem_fundo.png", "a_sem_fundo_2.png"]
     assert "Nenhum objeto em destaque" in unquote(r.headers["X-Mensagem"])
@@ -969,48 +969,48 @@ def model_source(tmp_path, monkeypatch):
     """Um 'modelo' servido de um arquivo local, com o SHA-256 dele."""
     source = tmp_path / "modelo.onnx"
     source.write_bytes(b"modelo de teste" * 1000)
-    monkeypatch.setattr(euamopdf, "BG_MODEL_URL", source.as_uri())
-    monkeypatch.setattr(euamopdf, "BG_MODEL_SHA256", hashlib.sha256(source.read_bytes()).hexdigest())
+    monkeypatch.setattr(docmanager, "BG_MODEL_URL", source.as_uri())
+    monkeypatch.setattr(docmanager, "BG_MODEL_SHA256", hashlib.sha256(source.read_bytes()).hexdigest())
     return source
 
 
 def test_model_download_puts_the_file_in_place(tmp_path, model_source):
     target = tmp_path / "cache" / "modelo.onnx"
-    euamopdf.download_bg_model(target)
+    docmanager.download_bg_model(target)
     assert target.read_bytes() == model_source.read_bytes()
     assert list(target.parent.iterdir()) == [target]  # nada de .part sobrando
 
 
 def test_model_download_rejects_a_corrupted_file(tmp_path, model_source, monkeypatch):
-    monkeypatch.setattr(euamopdf, "BG_MODEL_SHA256", "0" * 64)
+    monkeypatch.setattr(docmanager, "BG_MODEL_SHA256", "0" * 64)
     target = tmp_path / "cache" / "modelo.onnx"
-    with pytest.raises(euamopdf.UserError, match="corrompido"):
-        euamopdf.download_bg_model(target)
+    with pytest.raises(docmanager.UserError, match="corrompido"):
+        docmanager.download_bg_model(target)
     assert list(target.parent.iterdir()) == []
 
 
 def test_model_download_without_internet(tmp_path, monkeypatch):
-    monkeypatch.setattr(euamopdf, "BG_MODEL_URL", (tmp_path / "nao-existe.onnx").as_uri())
-    with pytest.raises(euamopdf.UserError, match="internet"):
-        euamopdf.download_bg_model(tmp_path / "cache" / "modelo.onnx")
+    monkeypatch.setattr(docmanager, "BG_MODEL_URL", (tmp_path / "nao-existe.onnx").as_uri())
+    with pytest.raises(docmanager.UserError, match="internet"):
+        docmanager.download_bg_model(tmp_path / "cache" / "modelo.onnx")
 
 
 def test_model_goes_to_the_system_cache(monkeypatch, tmp_path):
     monkeypatch.delenv("LOCALAPPDATA", raising=False)
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
-    assert euamopdf.bg_model_path() == tmp_path / "euamopdf" / "isnet-general-use.onnx"
+    assert docmanager.bg_model_path() == tmp_path / "docmanager" / "isnet-general-use.onnx"
 
 
 def test_first_use_warns_about_the_model_download(client, monkeypatch, tmp_path):
-    monkeypatch.setattr(euamopdf, "bg_model_path", lambda: tmp_path / "nao-baixado.onnx")
+    monkeypatch.setattr(docmanager, "bg_model_path", lambda: tmp_path / "nao-baixado.onnx")
     assert "baixa o modelo de IA" in client.get("/").get_data(as_text=True)
-    monkeypatch.setattr(euamopdf, "bg_model_path", lambda: tmp_path)  # "já baixado"
+    monkeypatch.setattr(docmanager, "bg_model_path", lambda: tmp_path)  # "já baixado"
     assert "baixa o modelo de IA" not in client.get("/").get_data(as_text=True)
 
 
-@pytest.mark.skipif(not euamopdf.bg_model_path().exists(), reason="modelo de remover fundo não baixado")
+@pytest.mark.skipif(not docmanager.bg_model_path().exists(), reason="modelo de remover fundo não baixado")
 def test_remove_background_with_the_real_model(client, monkeypatch):
-    monkeypatch.setattr(euamopdf, "_bg_session", None)
+    monkeypatch.setattr(docmanager, "_bg_session", None)
     scene = Image.open(io.BytesIO(make_photo((1200, 800)))).filter(ImageFilter.GaussianBlur(25))
     subject = Image.new("L", scene.size, 0)
     ImageDraw.Draw(subject).ellipse((400, 200, 800, 600), fill=255)
@@ -1050,7 +1050,7 @@ def edit(client, pdf, **form):
 
 
 NOVOS = {"meta_title": "Relatório de ação", "meta_author": "João da Silva", "meta_subject": "Contas",
-         "meta_keywords": "finanças, 2026", "meta_creator": "", "meta_producer": "EuAmoPDF",
+         "meta_keywords": "finanças, 2026", "meta_creator": "", "meta_producer": "DocManager",
          "meta_created": "2026-01-02T03:04:05", "meta_modified": "2026-09-29T14:30:00"}
 
 
@@ -1066,15 +1066,15 @@ def test_edit_metadata_updates_the_info_dictionary(client):
     assert r.headers["Content-Disposition"].endswith("relatorio.pdf")
     meta = pymupdf.open(stream=r.data, filetype="pdf").metadata
     assert (meta["title"], meta["author"], meta["subject"], meta["keywords"], meta["producer"]) == \
-        ("Relatório de ação", "João da Silva", "Contas", "finanças, 2026", "EuAmoPDF")
+        ("Relatório de ação", "João da Silva", "Contas", "finanças, 2026", "DocManager")
     assert meta["creator"] == ""  # campo esvaziado some
-    assert euamopdf.parse_pdf_date(meta["modDate"]) == datetime.fromisoformat("2026-09-29T14:30:00").astimezone()
+    assert docmanager.parse_pdf_date(meta["modDate"]) == datetime.fromisoformat("2026-09-29T14:30:00").astimezone()
 
 
 def test_edit_metadata_keeps_xmp_in_sync_and_the_rest_of_it(client):
     r = edit(client, pdf_with_metadata(XMP_ANTIGO), **NOVOS)
     xmp = pymupdf.open(stream=r.data, filetype="pdf").get_xml_metadata()
-    assert "Relatório de ação" in xmp and "João da Silva" in xmp and "EuAmoPDF" in xmp
+    assert "Relatório de ação" in xmp and "João da Silva" in xmp and "DocManager" in xmp
     assert "antigo" not in xmp and "Writer" not in xmp  # nada do valor velho, nem como atributo
     assert xmp.count("Relatório de ação") == 1
     assert 'pdfaid:part="2"' in xmp  # o que não foi editado continua
@@ -1244,7 +1244,7 @@ def test_the_end_of_the_jpeg_is_found_exactly(options):
     buf = io.BytesIO()
     opened(make_photo((400, 300))).save(buf, "JPEG", quality=90, **options)
     jpeg = buf.getvalue()
-    assert euamopdf.jpeg_image_end(jpeg + b"depois", jpeg.index(b"\xff\xda")) == len(jpeg)
+    assert docmanager.jpeg_image_end(jpeg + b"depois", jpeg.index(b"\xff\xda")) == len(jpeg)
 
 
 def test_editing_the_title_keeps_what_comes_after_the_jpeg(client):
@@ -1290,7 +1290,7 @@ def test_jpeg_iptc_is_read_and_updated_keeping_the_rest(client):
     assert iptc[(2, 25)] == [b"praia", b"sol"] and iptc[(2, 55)] == b"20260102"
     assert iptc[(2, 90)] == "São Paulo".encode() and iptc[(1, 90)] == b"\x1b%G"  # o que não é do formulário fica, em UTF-8
     body = next(data for marker, data in img.applist if marker == "APP13")
-    resources = euamopdf.photoshop_resources(body[len(b"Photoshop 3.0\x00"):])
+    resources = docmanager.photoshop_resources(body[len(b"Photoshop 3.0\x00"):])
     assert [r[0] for r in resources] == [b"\x03\xed", b"\x04\x04", b"\x04\x25"]
     assert resources[2][2] == hashlib.md5(resources[1][2]).digest()
     assert image_metadata(client, r.data, "f.jpg")["img_description"] == ""
@@ -1356,7 +1356,7 @@ def test_pdf_to_word_puts_side_by_side_tables_back_side_by_side(tmp_path):
     blocks = [(0, "TextBlock", (214, 25, 379, 43))] + [(0, "TableBlock", box) for box in (
         (66, 162, 170, 199), (176, 162, 317, 199), (324, 162, 464, 199), (470, 162, 529, 199),
         (66, 206, 529, 243))]  # o Endereço fica embaixo, sozinho
-    euamopdf.fix_docx(path, blocks=blocks)
+    docmanager.fix_docx(path, blocks=blocks)
     body = docx.Document(path).element.body
     top = body.findall(qn("w:tbl"))
     assert len(top) == 2  # a linha das quatro caixas e o Endereço
@@ -1381,7 +1381,7 @@ def test_pdf_to_word_puts_a_table_beside_text_where_it_was(tmp_path):
     path = tmp_path / "ficha.docx"
     document.save(path)
     blocks = [(0, "TextBlock", (62, 32, 405, 74)), (0, "TableBlock", (430, 31, 529, 68)), (0, "TextBlock", (223, 74, 368, 89))]
-    euamopdf.fix_docx(path, blocks=blocks)
+    docmanager.fix_docx(path, blocks=blocks)
     body = docx.Document(path).element.body
     assert body.findall(qn("w:tbl")) == []
     anchor = body.find(f"{qn('w:p')}//{qn('wp:anchor')}")
@@ -1416,7 +1416,7 @@ def test_pdf_to_word_column_sections_work_in_any_editor(tmp_path):
     document.add_paragraph("Conta")
     path = tmp_path / "termo.docx"
     document.save(path)
-    euamopdf.fix_docx(path)
+    docmanager.fix_docx(path)
     body = docx.Document(path).element.body
     kinds = [sect.find(qn("w:type")).get(qn("w:val")) for sect in body.iter(qn("w:sectPr")) if sect.find(qn("w:type")) is not None]
     assert "nextColumn" not in kinds and kinds.count("continuous") == 1
@@ -1569,7 +1569,7 @@ def test_pdf_to_word_shrinks_pages_bigger_than_word_accepts(client):
     r = post(client, "pdf-to-word", ("planta.pdf", doc.tobytes()))
     assert r.status_code == 200
     sizes = page_sizes(r.data)
-    assert len(sizes) == 3 and all(max(size) <= euamopdf.WORD_MAX_PAGE for size in sizes)
+    assert len(sizes) == 3 and all(max(size) <= docmanager.WORD_MAX_PAGE for size in sizes)
     assert sizes[0] == (595, 842)  # a que já cabia não muda
     for (w, h), (full_w, full_h) in zip(sizes[1:], [(1684, 2384), (2384, 3370)]):
         assert w / h == pytest.approx(full_w / full_h, rel=0.01)  # a proporção fica
@@ -1584,7 +1584,7 @@ def test_pdf_to_word_shrinks_a_page_that_is_big_only_after_rotation(client):
     page.insert_text((72, 100), "Faixa girada", fontsize=40)
     page.set_rotation(90)  # na tela fica 2000 x 1000
     sizes = page_sizes(post(client, "pdf-to-word", ("faixa.pdf", doc.tobytes())).data)
-    assert sizes[0][0] == euamopdf.WORD_MAX_PAGE and sizes[0][0] > sizes[0][1]
+    assert sizes[0][0] == docmanager.WORD_MAX_PAGE and sizes[0][0] > sizes[0][1]
 
 
 def test_pdf_to_word_does_not_touch_pages_that_fit(client):
@@ -1596,7 +1596,7 @@ def test_pdf_to_word_does_not_touch_pages_that_fit(client):
 def test_fit_pages_to_word_leaves_the_document_alone_when_everything_fits():
     doc = pymupdf.open()
     doc.new_page(width=1584, height=1584)  # exatamente o limite
-    fitted, reduced = euamopdf.fit_pages_to_word(doc)
+    fitted, reduced = docmanager.fit_pages_to_word(doc)
     assert fitted is doc and reduced == 0
 
 
@@ -1644,7 +1644,7 @@ def test_drop_page_backgrounds_removes_the_white_page_rectangle():
     page = pdf[0]
     page.draw_line((100, 300), (400, 300))  # uma linha de verdade, que não pode sair
     before = page.get_text()
-    assert euamopdf.drop_page_backgrounds(pdf) == 1
+    assert docmanager.drop_page_backgrounds(pdf) == 1
     assert [d["rect"] for d in page.get_drawings()] == [pymupdf.Rect(100, 300, 400, 300)]
     assert page.get_text() == before
 
@@ -1653,7 +1653,7 @@ def test_drop_page_backgrounds_keeps_a_colored_background_and_the_rest_of_the_pa
     pdf = pymupdf.open(stream=two_column_pdf(background=False), filetype="pdf")
     pdf[0].draw_rect(pdf[0].rect, color=None, fill=(0.9, 0.9, 0.6))  # o amarelo aparece no Word
     pdf[0].draw_rect(pymupdf.Rect(50, 50, 200, 100), color=(0, 0, 0), fill=(1, 1, 1))  # uma caixa branca
-    assert euamopdf.drop_page_backgrounds(pdf) == 0
+    assert docmanager.drop_page_backgrounds(pdf) == 0
     assert len(pdf[0].get_drawings()) == 2
 
 
@@ -1661,7 +1661,7 @@ def test_join_line_fragments_joins_the_pieces_of_a_justified_line():
     page = pymupdf.open(stream=two_column_pdf(), filetype="pdf")[0]
     raw = page.get_text("rawdict", flags=64)["blocks"]
     assert sum(len(block["lines"]) for block in raw if block["type"] == 0) > 20  # uma palavra por linha
-    blocks = euamopdf.join_line_fragments(raw)
+    blocks = docmanager.join_line_fragments(raw)
     lines = [["".join(c["c"] for s in line["spans"] for c in s["chars"]).strip() for line in block["lines"]] for block in blocks]
     assert lines == [["Titulo do artigo"], LEFT_COLUMN, RIGHT_COLUMN]
 
@@ -1678,7 +1678,7 @@ def test_join_line_fragments_leaves_alone_a_line_that_does_not_reach_the_edge():
     page.insert_text((150, 128), "R$ 2,00", fontsize=10)
     raw = page.get_text("rawdict", flags=64)["blocks"]
     before = [len(block["lines"]) for block in raw]
-    assert [len(block["lines"]) for block in euamopdf.join_line_fragments(raw)] == before
+    assert [len(block["lines"]) for block in docmanager.join_line_fragments(raw)] == before
 
 
 def scanned_pdf(pages=2, text=False):
@@ -1753,7 +1753,7 @@ def test_pdf_to_word_converts_one_file_at_a_time(tmp_path, monkeypatch):
         path = folder / "in.pdf"
         path.write_bytes(make_pdf(3))
         try:
-            euamopdf.pdf_to_word([(path, "doc")], {}, folder)
+            docmanager.pdf_to_word([(path, "doc")], {}, folder)
         except Exception as e:  # a thread não propaga a falha sozinha
             errors.append(e)
 
@@ -1979,7 +1979,7 @@ def test_images_to_pdf_puts_the_jpeg_in_as_it_is(client):
         assert "ICCBased" in doc.xref_object(int(doc.xref_get_key(xref, "ColorSpace")[1].split()[0]))
 
 
-needs_libreoffice = pytest.mark.skipif(not euamopdf.find_soffice(), reason="LibreOffice não instalado")
+needs_libreoffice = pytest.mark.skipif(not docmanager.find_soffice(), reason="LibreOffice não instalado")
 
 
 @needs_libreoffice
@@ -2036,7 +2036,7 @@ def test_tracked_changes_are_accepted_before_libreoffice(tmp_path):
     docx = pytest.importorskip("docx")
     src = tmp_path / "contrato.docx"
     src.write_bytes(tracked_changes_docx())
-    out = euamopdf.accept_changes(src, tmp_path)
+    out = docmanager.accept_changes(src, tmp_path)
     texts = [p.text for p in docx.Document(out).paragraphs]
     assert texts == ["Valor do contrato: R$ 10.000 (VALOR NOVO)", "Parágrafo com comentário."]
     assert b"w:del" not in unzip(out.read_bytes())["word/document.xml"]
@@ -2048,7 +2048,7 @@ def test_docx_without_tracked_changes_goes_unchanged(tmp_path):
     document.add_paragraph("Sem alterações")
     src = tmp_path / "carta.docx"
     document.save(src)
-    assert euamopdf.accept_changes(src, tmp_path) == src
+    assert docmanager.accept_changes(src, tmp_path) == src
 
 
 @needs_libreoffice
@@ -2067,7 +2067,7 @@ def test_microsoft_word_accepts_the_changes_before_saving(fake_msoffice, tmp_pat
     document.Revisions.AcceptAll.side_effect = lambda: order.append("aceita")
     document.DeleteAllComments.side_effect = lambda: order.append("apaga comentários")
     document.SaveAs.side_effect = lambda *args, **kwargs: order.append("salva o PDF")
-    euamopdf.msoffice_to_pdf(tmp_path / "a.docx", tmp_path / "a.pdf", "Word.Application")
+    docmanager.msoffice_to_pdf(tmp_path / "a.docx", tmp_path / "a.pdf", "Word.Application")
     assert order == ["aceita", "apaga comentários", "salva o PDF"]  # só no documento aberto, que não é salvo
 
 
@@ -2083,9 +2083,9 @@ def test_corrupted_office_file_is_reported(client):
 def fake_soffice(monkeypatch):
     """Troca o LibreOffice por um que só registra a chamada; devolve a lista de chamadas."""
     calls = []
-    monkeypatch.setattr(euamopdf, "find_soffice", lambda: "soffice")
-    monkeypatch.setattr(euamopdf, "msoffice_to_pdf", mock.Mock(side_effect=OSError("sem Office")))  # no Windows
-    monkeypatch.setattr(euamopdf, "run_soffice", lambda args, timeout: calls.append((args, {"timeout": timeout})))
+    monkeypatch.setattr(docmanager, "find_soffice", lambda: "soffice")
+    monkeypatch.setattr(docmanager, "msoffice_to_pdf", mock.Mock(side_effect=OSError("sem Office")))  # no Windows
+    monkeypatch.setattr(docmanager, "run_soffice", lambda args, timeout: calls.append((args, {"timeout": timeout})))
     return calls
 
 
@@ -2093,7 +2093,7 @@ def test_libreoffice_runs_with_its_own_profile_and_a_time_limit(client, fake_sof
     post(client, "word-to-pdf", ("a.docx", b"PK"))
     post(client, "word-to-pdf", ("a.docx", b"PK"))
     (first, options), (second, _) = fake_soffice
-    assert options["timeout"] == euamopdf.LIBREOFFICE_TIMEOUT
+    assert options["timeout"] == docmanager.LIBREOFFICE_TIMEOUT
     profiles = [next(a for a in args if a.startswith("-env:UserInstallation=")) for args in (first, second)]
     outdir = Path(first[first.index("--outdir") + 1])
     assert profiles[0] == f"-env:UserInstallation={(outdir / 'perfil').as_uri()}"  # dentro da pasta da conversão
@@ -2105,7 +2105,7 @@ def test_libreoffice_runs_with_its_own_profile_and_a_time_limit(client, fake_sof
     (mock.Mock(side_effect=subprocess.TimeoutExpired("soffice", 180)), "demorou demais"),
 ])
 def test_libreoffice_failures_are_reported(client, fake_soffice, monkeypatch, run, message):
-    monkeypatch.setattr(euamopdf, "run_soffice", run)
+    monkeypatch.setattr(docmanager, "run_soffice", run)
     r = post(client, "word-to-pdf", ("a.docx", b"PK"))
     assert r.status_code == 400 and message in r.get_data(as_text=True)
 
@@ -2119,7 +2119,7 @@ def test_libreoffice_timeout_kills_every_process_it_started(tmp_path):
     soffice.write_text(f"#!/bin/sh\nsleep 60 &\necho $! > {grandchild}\nwait\n")
     soffice.chmod(0o755)
     with pytest.raises(subprocess.TimeoutExpired):
-        euamopdf.run_soffice([str(soffice)], timeout=1)
+        docmanager.run_soffice([str(soffice)], timeout=1)
     pid = grandchild.read_text().strip()
     # O SIGKILL chega ao neto de forma assíncrona: logo depois do killpg ele ainda pode aparecer como R
     # (medido: até ~17 ms com a CPU ocupada, que é o caso do runner). Espera ele morrer, com folga,
@@ -2143,7 +2143,7 @@ def test_csv_goes_to_the_converter_as_a_spreadsheet(client, fake_soffice, monkey
     LibreOffice e o Excel por automação o liam com vírgula, e a tabela saía numa coluna só."""
     openpyxl = pytest.importorskip("openpyxl")
     sheets = []
-    monkeypatch.setattr(euamopdf, "run_soffice", lambda args, timeout: sheets.append(openpyxl.load_workbook(args[-1]).active))
+    monkeypatch.setattr(docmanager, "run_soffice", lambda args, timeout: sheets.append(openpyxl.load_workbook(args[-1]).active))
     value = "1.234,56" if separator == ";" else '"1.234,56"'
     csv = f"Nome{separator}Cidade{separator}Valor\nJoão{separator}São Paulo{separator}{value}\n"
     post(client, "excel-to-pdf", ("Relatório de vendas.csv", csv.encode(encoding)))
@@ -2166,10 +2166,10 @@ def test_libreoffice_is_found_in_program_files_on_windows(monkeypatch, tmp_path)
     exe = tmp_path / "LibreOffice" / "program" / "soffice.exe"
     exe.parent.mkdir(parents=True)
     exe.touch()
-    monkeypatch.setattr(euamopdf.sys, "platform", "win32")
-    monkeypatch.setattr(euamopdf.shutil, "which", lambda name: None)  # o instalador não põe no PATH
+    monkeypatch.setattr(docmanager.sys, "platform", "win32")
+    monkeypatch.setattr(docmanager.shutil, "which", lambda name: None)  # o instalador não põe no PATH
     monkeypatch.setenv("PROGRAMFILES", str(tmp_path))
-    assert euamopdf.find_soffice() == str(exe)
+    assert docmanager.find_soffice() == str(exe)
 
 
 @pytest.mark.parametrize("app_name, opened_files, save", [
@@ -2187,7 +2187,7 @@ def test_microsoft_office_uses_its_own_instance_and_always_quits(monkeypatch, tm
     monkeypatch.setitem(sys.modules, "win32com", types.SimpleNamespace(client=client_module))
     monkeypatch.setitem(sys.modules, "win32com.client", client_module)
     with pytest.raises(RuntimeError):
-        euamopdf.msoffice_to_pdf(tmp_path / "a", tmp_path / "a.pdf", app_name)
+        docmanager.msoffice_to_pdf(tmp_path / "a", tmp_path / "a.pdf", app_name)
     client_module.DispatchEx.assert_called_once_with(app_name)  # instância própria: não fecha o Office do usuário
     assert getattr(office, opened_files).Open.call_args.kwargs["ReadOnly"] is True
     document.Close.assert_called_once()
@@ -2214,15 +2214,15 @@ def fake_msoffice(monkeypatch):
     (False, "é preciso ter o Microsoft Office"),
 ])
 def test_office_failure_without_libreoffice_says_what_went_wrong(fake_msoffice, monkeypatch, tmp_path, office_opens, message):
-    monkeypatch.setattr(euamopdf.sys, "platform", "win32")
-    monkeypatch.setattr(euamopdf, "find_soffice", lambda: None)
+    monkeypatch.setattr(docmanager.sys, "platform", "win32")
+    monkeypatch.setattr(docmanager, "find_soffice", lambda: None)
     if office_opens:
         fake_msoffice.Documents.Open.side_effect = RuntimeError("arquivo corrompido")
     else:
         sys.modules["win32com.client"].DispatchEx.side_effect = OSError("sem Office")
     (tmp_path / "a.docx").write_bytes(b"PK")
-    with pytest.raises(euamopdf.UserError, match=message):
-        euamopdf.office_to_pdf(tmp_path / "a.docx", tmp_path, "Word.Application")
+    with pytest.raises(docmanager.UserError, match=message):
+        docmanager.office_to_pdf(tmp_path / "a.docx", tmp_path, "Word.Application")
 
 
 @pytest.mark.parametrize("app_name, password", [("Word.Application", "PasswordDocument"), ("Excel.Application", "Password")])
@@ -2230,7 +2230,7 @@ def test_microsoft_office_does_not_wait_for_a_password(fake_msoffice, tmp_path, 
     """Com o Office invisível, a janela de senha de um documento protegido ninguém via, e a conversão
     ficava presa para sempre. Com uma senha qualquer, o Office dá erro na hora; sem proteção, ela é
     ignorada."""
-    euamopdf.msoffice_to_pdf(tmp_path / "a", tmp_path / "a.pdf", app_name)
+    docmanager.msoffice_to_pdf(tmp_path / "a", tmp_path / "a.pdf", app_name)
     assert getattr(fake_msoffice, OFFICE_DOCUMENTS[app_name]).Open.call_args.kwargs[password]
 
 
@@ -2247,7 +2247,7 @@ def test_microsoft_office_opens_files_with_macros_disabled(fake_msoffice, tmp_pa
     opened = getattr(fake_msoffice, OFFICE_DOCUMENTS[app_name]).Open
     security_when_opened = []
     opened.side_effect = lambda *args, **kwargs: security_when_opened.append(fake_msoffice.AutomationSecurity) or mock.MagicMock()
-    euamopdf.msoffice_to_pdf(tmp_path / "a", tmp_path / "a.pdf", app_name)
+    docmanager.msoffice_to_pdf(tmp_path / "a", tmp_path / "a.pdf", app_name)
     # Por automação, o Office roda as macros do arquivo sem perguntar; 3 (ForceDisable) as desliga antes de abrir
     assert security_when_opened == [3]
     if app_name == "Excel.Application":
@@ -2316,10 +2316,10 @@ def sign_pdf_with(person, pdf=None):
 @pytest.fixture
 def govbr(pki, monkeypatch):
     """A cadeia do gov.br passa a ser a AC de teste, e a internet fica proibida até o teste liberar."""
-    monkeypatch.setattr(euamopdf, "govbr_chain", lambda: (pki.govbr.asn1, []))
+    monkeypatch.setattr(docmanager, "govbr_chain", lambda: (pki.govbr.asn1, []))
     def no_network():
         raise AssertionError("a validação foi à internet sem o usuário pedir")
-    monkeypatch.setattr(euamopdf, "fetch_crls", no_network)
+    monkeypatch.setattr(docmanager, "fetch_crls", no_network)
     return pki.govbr
 
 
@@ -2333,7 +2333,7 @@ def row(entry, label):
 
 
 def test_a_valid_signature_names_the_signer_and_masks_the_cpf(signed):
-    [entry] = euamopdf.check_signatures(signed)
+    [entry] = docmanager.check_signatures(signed)
     assert entry["veredito"] == "ok" and entry["confirmado"]
     assert entry["nome"] == "MARIA DE TESTE" and entry["cpf"] == "***.982.247-**"
     assert row(entry, "Conteúdo")["ok"] is True and row(entry, "Certificado")["ok"] is True
@@ -2343,26 +2343,26 @@ def test_a_valid_signature_names_the_signer_and_masks_the_cpf(signed):
 
 
 def test_a_pdf_without_signatures_has_an_empty_report(govbr):
-    assert euamopdf.check_signatures(make_pdf()) == []
+    assert docmanager.check_signatures(make_pdf()) == []
 
 
 def test_changing_the_signed_content_invalidates_the_signature(signed):
     tampered = bytearray(signed)
     at = tampered.index(b"/Type/Page") + 1
     tampered[at] = ord("t")
-    [entry] = euamopdf.check_signatures(bytes(tampered))
+    [entry] = docmanager.check_signatures(bytes(tampered))
     assert entry["veredito"] == "invalida" and not entry["confirmado"]
     assert row(entry, "Conteúdo")["ok"] is False
     assert row(entry, "Certificado")["texto"].startswith("Não avaliado")  # o nome não está comprovado
 
 
 def test_a_page_added_after_signing_invalidates_it(signed):
-    [entry] = euamopdf.check_signatures(certs.append_update(signed, "page"))
+    [entry] = docmanager.check_signatures(certs.append_update(signed, "page"))
     assert entry["veredito"] == "invalida" and "alterado depois" in entry["resumo"]
 
 
 def test_changes_the_signature_allows_ask_for_attention_not_for_alarm(signed):
-    [entry] = euamopdf.check_signatures(certs.append_update(signed, "title"))
+    [entry] = docmanager.check_signatures(certs.append_update(signed, "title"))
     assert entry["veredito"] == "atencao" and row(entry, "Conteúdo")["ok"] is None
 
 
@@ -2370,14 +2370,14 @@ def test_the_signature_a_merge_copies_does_not_hold_in_the_merged_file(client, s
     """O caso que apareceu à mão: o Juntar copia o campo de assinatura com o /ByteRange do original, e o
     arquivo juntado passa a trazer uma assinatura que não fecha, com o selo ainda na página."""
     merged = post(client, "merge-pdf", ("a.pdf", signed), ("b.pdf", make_pdf(1))).data
-    [entry] = euamopdf.check_signatures(merged)
+    [entry] = docmanager.check_signatures(merged)
     assert entry["veredito"] == "invalida" and row(entry, "Conteúdo")["ok"] is False
     # o ByteRange copiado aponta além do fim do arquivo juntado, e o VALIDAR do ITI mostra isso como "assinatura desconhecida"
     assert "bytes além do fim do arquivo" in row(entry, "Conteúdo")["texto"] and "cortado ou regravado" in entry["resumo"]
 
 
 def test_a_certificate_from_another_authority_is_not_taken_as_govbr(pki, govbr):
-    [entry] = euamopdf.check_signatures(sign_pdf_with(pki.issue(pki.other, name="FULANO QUALQUER")))
+    [entry] = docmanager.check_signatures(sign_pdf_with(pki.issue(pki.other, name="FULANO QUALQUER")))
     assert entry["veredito"] == "atencao" and not entry["confirmado"]
     assert row(entry, "Conteúdo")["ok"] is True  # o conteúdo confere; quem assinou é que não está comprovado
     assert row(entry, "Certificado")["texto"].startswith("Não foi possível confirmar")
@@ -2385,7 +2385,7 @@ def test_a_certificate_from_another_authority_is_not_taken_as_govbr(pki, govbr):
 
 def test_an_expired_certificate_is_judged_at_the_date_the_signer_declared(signed):
     later = datetime.now(timezone.utc) + timedelta(days=2 * 365)
-    [entry] = euamopdf.check_signatures(signed, now=later)
+    [entry] = docmanager.check_signatures(signed, now=later)
     assert entry["veredito"] == "atencao" and entry["confirmado"]  # o nome é dela; o que não se garante é a data
     assert row(entry, "Certificado")["texto"].startswith("Venceu em")
 
@@ -2393,16 +2393,16 @@ def test_an_expired_certificate_is_judged_at_the_date_the_signer_declared(signed
 def test_revocation_is_only_checked_when_asked_and_reports_each_outcome(pki, govbr, monkeypatch):
     person = pki.issue(govbr)
     pdf = sign_pdf_with(person)
-    monkeypatch.setattr(euamopdf, "fetch_crls", lambda: [certs.crl_of(govbr)])
-    [entry] = euamopdf.check_signatures(pdf, check_revocation=True)
+    monkeypatch.setattr(docmanager, "fetch_crls", lambda: [certs.crl_of(govbr)])
+    [entry] = docmanager.check_signatures(pdf, check_revocation=True)
     assert entry["veredito"] == "ok" and row(entry, "Revogação")["texto"].startswith("Conferida")
-    monkeypatch.setattr(euamopdf, "fetch_crls", lambda: [certs.crl_of(govbr, revoked=[person.cert.serial_number])])
-    [entry] = euamopdf.check_signatures(pdf, check_revocation=True)
+    monkeypatch.setattr(docmanager, "fetch_crls", lambda: [certs.crl_of(govbr, revoked=[person.cert.serial_number])])
+    [entry] = docmanager.check_signatures(pdf, check_revocation=True)
     assert entry["veredito"] == "invalida" and row(entry, "Revogação")["ok"] is False
     def offline():
         raise OSError("sem internet")
-    monkeypatch.setattr(euamopdf, "fetch_crls", offline)
-    [entry] = euamopdf.check_signatures(pdf, check_revocation=True)
+    monkeypatch.setattr(docmanager, "fetch_crls", offline)
+    [entry] = docmanager.check_signatures(pdf, check_revocation=True)
     assert entry["veredito"] == "atencao" and row(entry, "Revogação")["texto"].startswith("Não consegui conferir")
 
 
@@ -2413,20 +2413,20 @@ def test_the_revocation_lists_come_only_from_the_fixed_urls_and_are_cached(pki, 
         def __enter__(self): return self
         def __exit__(self, *exc): return False
         def read(self, limit): return certs.crl_of(pki.govbr).dump()
-    monkeypatch.setattr(euamopdf, "CRL_CACHE", {})
-    monkeypatch.setattr(euamopdf, "CRL_OPENER", types.SimpleNamespace(open=lambda url, timeout: asked.append(url) or Response(url)))
-    assert len(euamopdf.fetch_crls()) == 3
-    euamopdf.fetch_crls()
-    assert asked == list(euamopdf.GOVBR_CRLS)  # a segunda chamada saiu do cache, que vale até o prazo da lista
+    monkeypatch.setattr(docmanager, "CRL_CACHE", {})
+    monkeypatch.setattr(docmanager, "CRL_OPENER", types.SimpleNamespace(open=lambda url, timeout: asked.append(url) or Response(url)))
+    assert len(docmanager.fetch_crls()) == 3
+    docmanager.fetch_crls()
+    assert asked == list(docmanager.GOVBR_CRLS)  # a segunda chamada saiu do cache, que vale até o prazo da lista
     assert all(url.startswith("http://repo.iti.br/") for url in asked)
 
 
 def test_the_identity_never_exposes_more_than_the_name_and_a_masked_cpf(pki, govbr):
     person = lambda **options: pki.issue(govbr, **options).asn1  # noqa: E731
-    assert euamopdf.signer_identity(person()) == ("MARIA DE TESTE", "***.982.247-**")
-    assert euamopdf.signer_identity(person(personal=(certs.BIRTH + "52998224726" + "0" * 26).encode()))[1] is None  # CPF inválido
-    assert euamopdf.signer_identity(person(personal=None)) == ("MARIA DE TESTE", None)
-    assert euamopdf.signer_identity(person(name=f"MARIA DE TESTE:{certs.GOOD_CPF}"))[0] == "MARIA DE TESTE"  # e-CPF: sem o CPF no nome
+    assert docmanager.signer_identity(person()) == ("MARIA DE TESTE", "***.982.247-**")
+    assert docmanager.signer_identity(person(personal=(certs.BIRTH + "52998224726" + "0" * 26).encode()))[1] is None  # CPF inválido
+    assert docmanager.signer_identity(person(personal=None)) == ("MARIA DE TESTE", None)
+    assert docmanager.signer_identity(person(name=f"MARIA DE TESTE:{certs.GOOD_CPF}"))[0] == "MARIA DE TESTE"  # e-CPF: sem o CPF no nome
 
 
 def two_signatures(pki, govbr, first_permission):
@@ -2438,7 +2438,7 @@ def two_signatures(pki, govbr, first_permission):
 def test_a_second_visible_signature_after_a_certification_keeps_the_first_one_valid(pki, govbr):
     """Caso real, medido contra o validador do gov.br: a primeira assinatura de um documento com duas era dada
     como inválida, porque o pyHanko reprova por padrão um campo visível novo depois de uma certificação."""
-    first, second = euamopdf.check_signatures(two_signatures(pki, govbr, certs.MDPPerm.FILL_FORMS))
+    first, second = docmanager.check_signatures(two_signatures(pki, govbr, certs.MDPPerm.FILL_FORMS))
     assert first["veredito"] == "ok" and second["veredito"] == "ok"
     assert row(first, "Conteúdo")["texto"].endswith("recebeu mais 1 assinatura, o que esta assinatura permite.")
     assert row(second, "Conteúdo")["texto"] == "O documento é o mesmo que foi assinado."
@@ -2448,13 +2448,13 @@ def test_a_certification_that_allows_no_changes_is_still_broken_by_a_new_signatu
     """O pyHanko nem assina depois de uma certificação sem mudanças; o campo visível novo, que uma segunda
     assinatura criaria, entra por atualização incremental, e a primeira tem que continuar reprovada."""
     pdf = certs.sign_pdf(pki.issue(govbr), make_pdf(1), certify=certs.MDPPerm.NO_CHANGES)
-    [entry] = euamopdf.check_signatures(certs.append_update(pdf, "field"))
+    [entry] = docmanager.check_signatures(certs.append_update(pdf, "field"))
     assert entry["veredito"] == "invalida" and row(entry, "Conteúdo")["ok"] is False
 
 
 def test_the_exception_for_later_signatures_does_not_hide_other_changes(pki, govbr):
     pdf = certs.sign_pdf(pki.issue(govbr), make_pdf(1), certify=certs.MDPPerm.FILL_FORMS)
-    [entry] = euamopdf.check_signatures(certs.append_update(pdf, "page"))
+    [entry] = docmanager.check_signatures(certs.append_update(pdf, "page"))
     assert entry["veredito"] == "invalida"
 
 
@@ -2462,9 +2462,9 @@ def test_the_declared_date_is_the_one_in_the_signature_dictionary():
     """O validador do gov.br mostra o /M; o signing-time de dentro do CMS saiu 1 s à frente no documento comparado."""
     sig = types.SimpleNamespace(sig_object={"/M": "D:20260325155916-03'00'"},
                                 self_reported_timestamp=datetime(2000, 1, 1, tzinfo=timezone.utc))
-    assert euamopdf.declared_time(sig).isoformat() == "2026-03-25T15:59:16-03:00"
+    assert docmanager.declared_time(sig).isoformat() == "2026-03-25T15:59:16-03:00"
     sig.sig_object = {}
-    assert euamopdf.declared_time(sig).year == 2000  # sem /M, vale o signing-time
+    assert docmanager.declared_time(sig).year == 2000  # sem /M, vale o signing-time
 
 
 def test_a_later_signature_is_expected_with_or_without_a_declared_permission(pki, govbr):
@@ -2472,20 +2472,20 @@ def test_a_later_signature_is_expected_with_or_without_a_declared_permission(pki
     quando só a 2ª assinatura entrou depois, embora a cartilha dele diga que "poderá" dar indeterminada."""
     first = sign_pdf_with(pki.issue(govbr))
     both = certs.sign_pdf(pki.issue(govbr, name="SEGUNDO ASSINANTE"), first, field_name="Signature2", box=(72, 700, 272, 760))
-    first_entry, second_entry = euamopdf.check_signatures(both)
+    first_entry, second_entry = docmanager.check_signatures(both)
     assert first_entry["veredito"] == "ok" and row(first_entry, "Conteúdo")["texto"].endswith("recebeu mais 1 assinatura.")
     assert second_entry["veredito"] == "ok"
 
 
 def test_other_changes_after_a_signature_that_does_not_declare_what_it_allows_stay_amber(pki, govbr):
     pdf = sign_pdf_with(pki.issue(govbr))
-    [entry] = euamopdf.check_signatures(certs.append_update(pdf, "title"))
+    [entry] = docmanager.check_signatures(certs.append_update(pdf, "title"))
     assert entry["veredito"] == "atencao" and "não declara o que permite" in row(entry, "Conteúdo")["texto"]
 
 
 def test_a_document_timestamp_is_not_taken_for_a_signature_nor_for_a_change(pki, govbr):
     stamped = certs.timestamp_pdf(govbr, certs.sign_pdf(pki.issue(govbr), make_pdf(1)))
-    [entry] = euamopdf.check_signatures(stamped)  # antes saía um cartão vermelho a mais, "não consegui ler esta assinatura"
+    [entry] = docmanager.check_signatures(stamped)  # antes saía um cartão vermelho a mais, "não consegui ler esta assinatura"
     assert entry["veredito"] == "ok" and row(entry, "Conteúdo")["texto"] == "O documento é o mesmo que foi assinado."
     assert "carimbo de tempo, que não é analisado" in row(entry, "Data")["texto"]
 
@@ -2496,21 +2496,21 @@ def test_a_revocation_after_the_declared_date_is_a_caveat_and_before_it_is_a_fai
     later = datetime.now(timezone.utc) + timedelta(minutes=5)
     def revoked_at(when):
         return lambda: [certs.crl_of(govbr, revoked=[person.cert.serial_number], when=when)]
-    monkeypatch.setattr(euamopdf, "fetch_crls", revoked_at(datetime.now(timezone.utc) - timedelta(hours=1)))
-    [entry] = euamopdf.check_signatures(pdf, check_revocation=True)
+    monkeypatch.setattr(docmanager, "fetch_crls", revoked_at(datetime.now(timezone.utc) - timedelta(hours=1)))
+    [entry] = docmanager.check_signatures(pdf, check_revocation=True)
     assert entry["veredito"] == "invalida" and "antes da data que o assinante declarou" in row(entry, "Revogação")["texto"]
-    monkeypatch.setattr(euamopdf, "fetch_crls", revoked_at(datetime.now(timezone.utc) + timedelta(minutes=2)))
-    [entry] = euamopdf.check_signatures(pdf, check_revocation=True, now=later)
+    monkeypatch.setattr(docmanager, "fetch_crls", revoked_at(datetime.now(timezone.utc) + timedelta(minutes=2)))
+    [entry] = docmanager.check_signatures(pdf, check_revocation=True, now=later)
     assert entry["veredito"] == "atencao" and "depois da data" in row(entry, "Revogação")["texto"]
 
 
 def test_a_date_without_a_time_zone_is_read_as_utc_and_a_broken_signature_is_not_called_invalid(monkeypatch, signed):
     sig = types.SimpleNamespace(sig_object={"/M": "D:20260325155916"}, self_reported_timestamp=None)
-    assert euamopdf.declared_time(sig).isoformat() == "2026-03-25T15:59:16+00:00"
+    assert docmanager.declared_time(sig).isoformat() == "2026-03-25T15:59:16+00:00"
     def broken(*args, **kwargs):
         raise ValueError("assinatura que o pyHanko não consegue abrir")
-    monkeypatch.setattr(euamopdf, "describe_signature", broken)
-    [entry] = euamopdf.check_signatures(signed)
+    monkeypatch.setattr(docmanager, "describe_signature", broken)
+    [entry] = docmanager.check_signatures(signed)
     assert entry["veredito"] == "atencao" and entry["resumo"] == "Não consegui conferir esta assinatura."  # e não "inválida"
 
 
@@ -2533,12 +2533,12 @@ def test_an_irregular_pdf_is_read_leniently_and_trusted_only_while_the_reader_ha
                 logging.getLogger("pyhanko.pdf_utils.reader").warning(text)
 
     monkeypatch.setattr(reader_module, "PdfFileReader", Irregular)
-    [entry] = euamopdf.check_signatures(single)
+    [entry] = docmanager.check_signatures(single)
     assert entry["veredito"] == "ok" and "estrutura fora do padrão" in row(entry, "Estrutura")["texto"]
-    first, second = euamopdf.check_signatures(two)  # leitor sem queixas: vale a análise, como no relatório do VALIDAR
+    first, second = docmanager.check_signatures(two)  # leitor sem queixas: vale a análise, como no relatório do VALIDAR
     assert first["veredito"] == "ok" and second["veredito"] == "ok"
     complaints.append("Invalid stream (index 0) within object 7 0: dado ilegível")
-    first, second = euamopdf.check_signatures(two)  # o leitor trocou algo por nulo: não dá para dizer o que mudou
+    first, second = docmanager.check_signatures(two)  # o leitor trocou algo por nulo: não dá para dizer o que mudou
     assert first["veredito"] == "atencao" and "não consigo conferir o que mudou" in row(first, "Conteúdo")["texto"]
     assert second["veredito"] == "ok"  # cobre o arquivo inteiro: só o hash, que não depende do leitor
 
@@ -2559,38 +2559,38 @@ def test_a_damaged_pdf_is_reported_as_unreadable_whatever_the_parser_raises(monk
 
 def test_a_certificate_of_the_govbr_chain_that_is_not_a_person_signature_one_is_not_trusted_for_the_name(pki, govbr):
     """A cadeia pode emitir outros tipos de certificado; o perfil medido nos certificados reais é o único aceito."""
-    [entry] = euamopdf.check_signatures(sign_pdf_with(pki.issue(govbr, policy=False)))
+    [entry] = docmanager.check_signatures(sign_pdf_with(pki.issue(govbr, policy=False)))
     assert entry["veredito"] == "atencao" and not entry["confirmado"]
     assert "não é um certificado de assinatura de pessoa" in row(entry, "Certificado")["texto"]
 
 
 def test_a_date_before_the_certificate_existed_is_not_a_valid_signature(signed, monkeypatch):
-    real = euamopdf.declared_time
-    monkeypatch.setattr(euamopdf, "declared_time", lambda sig: real(sig) - timedelta(days=60))  # o certificado vale desde 30 dias atrás
-    [entry] = euamopdf.check_signatures(signed)
+    real = docmanager.declared_time
+    monkeypatch.setattr(docmanager, "declared_time", lambda sig: real(sig) - timedelta(days=60))  # o certificado vale desde 30 dias atrás
+    [entry] = docmanager.check_signatures(signed)
     assert entry["veredito"] == "invalida" and "anterior à emissão do certificado" in entry["resumo"]
 
 
 def test_a_certificate_that_claims_to_be_from_an_unknown_govbr_authority_asks_for_an_update(pki, govbr):
     unknown = certs.new_authority("AC Final do Governo Federal do Brasil v9", org="Gov-Br")
-    [entry] = euamopdf.check_signatures(sign_pdf_with(pki.issue(unknown)))
-    assert entry["veredito"] == "atencao" and "falta atualizar o EuAmoPDF" in row(entry, "Certificado")["texto"]
+    [entry] = docmanager.check_signatures(sign_pdf_with(pki.issue(unknown)))
+    assert entry["veredito"] == "atencao" and "falta atualizar o DocManager" in row(entry, "Certificado")["texto"]
 
 
 def test_the_name_shown_has_no_control_or_direction_characters_and_a_limited_size(pki, govbr):
     """O nome sai de um certificado, que é entrada do usuário: uma marca de direção do texto reordena o que se lê."""
-    name, _ = euamopdf.signer_identity(pki.issue(govbr, name="\u202eAAAA\nBBBB\u200bCCCC").asn1)
+    name, _ = docmanager.signer_identity(pki.issue(govbr, name="\u202eAAAA\nBBBB\u200bCCCC").asn1)
     assert name == "AAAA BBBBCCCC" and not any(unicodedata.category(ch) in ("Cc", "Cf") for ch in name)
     # o X.509 limita o CN a 64 caracteres, mas um certificado forjado à mão não obedece
     long = types.SimpleNamespace(subject=types.SimpleNamespace(native={"common_name": "X" * 300}), subject_alt_name_value=None)
-    assert len(euamopdf.signer_identity(long)[0]) == 120
+    assert len(docmanager.signer_identity(long)[0]) == 120
 
 
 def test_too_many_signatures_are_refused_instead_of_freezing_the_window(pki, govbr, monkeypatch):
     two = certs.sign_pdf(pki.issue(govbr, name="SEGUNDO"), sign_pdf_with(pki.issue(govbr)), field_name="Signature2")
-    monkeypatch.setattr(euamopdf, "MAX_SIGNATURES", 1)
-    with pytest.raises(euamopdf.UserError, match="mais de 1 assinaturas"):
-        euamopdf.check_signatures(two)
+    monkeypatch.setattr(docmanager, "MAX_SIGNATURES", 1)
+    with pytest.raises(docmanager.UserError, match="mais de 1 assinaturas"):
+        docmanager.check_signatures(two)
 
 
 def test_the_revocation_download_never_follows_a_redirect(monkeypatch):
@@ -2616,10 +2616,10 @@ def test_the_revocation_download_never_follows_a_redirect(monkeypatch):
     server = http.server.HTTPServer(("127.0.0.1", 0), Redirecting)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        monkeypatch.setattr(euamopdf, "GOVBR_CRLS", (f"http://127.0.0.1:{server.server_port}/lista.crl",))
-        monkeypatch.setattr(euamopdf, "CRL_CACHE", {})
+        monkeypatch.setattr(docmanager, "GOVBR_CRLS", (f"http://127.0.0.1:{server.server_port}/lista.crl",))
+        monkeypatch.setattr(docmanager, "CRL_CACHE", {})
         with pytest.raises(OSError):  # o 302 vira HTTPError, que a validação trata como "não consegui conferir"
-            euamopdf.fetch_crls()
+            docmanager.fetch_crls()
     finally:
         server.shutdown()
     assert hits == ["/lista.crl"]
@@ -2629,7 +2629,7 @@ def test_a_certification_that_allows_no_changes_is_broken_even_by_a_metadata_cha
     """Medido: o pyHanko trata os metadados como inofensivos, e um título trocado depois de uma certificação P=1
     ("nenhuma mudança") saía verde."""
     pdf = certs.sign_pdf(pki.issue(govbr), make_pdf(1), certify=certs.MDPPerm.NO_CHANGES)
-    [entry] = euamopdf.check_signatures(certs.append_update(pdf, "title"))
+    [entry] = docmanager.check_signatures(certs.append_update(pdf, "title"))
     assert entry["veredito"] == "invalida"
 
 
@@ -2637,7 +2637,7 @@ def test_a_certification_that_allows_no_changes_is_broken_even_by_a_metadata_cha
 def test_bytes_nobody_signed_after_the_end_of_the_file_are_never_green(pki, govbr, permission):
     """Dados depois do %%EOF não alteram o documento, mas são um lugar para esconder o que ninguém assinou."""
     pdf = certs.sign_pdf(pki.issue(govbr), make_pdf(1), certify=permission) + b"\n% escondido\n99 0 obj << /Hacked true >> endobj\n"
-    [entry] = euamopdf.check_signatures(pdf)
+    [entry] = docmanager.check_signatures(pdf)
     assert entry["veredito"] == "atencao" and "dados depois do que foi assinado" in row(entry, "Conteúdo")["texto"]
 
 
@@ -2646,7 +2646,7 @@ def test_changing_one_digit_of_the_signed_text_is_invalid_for_every_kind_of_sign
         pdf = bytearray(certs.sign_pdf(pki.issue(govbr), make_pdf(1), certify=permission))
         at = re.search(rb"\[<([0-9a-f]{8,})>\]TJ", pdf).start(1) + 7
         pdf[at] = ord("3") if pdf[at] != ord("3") else ord("4")
-        [entry] = euamopdf.check_signatures(bytes(pdf))
+        [entry] = docmanager.check_signatures(bytes(pdf))
         assert entry["veredito"] == "invalida", permission
 
 
@@ -2655,23 +2655,23 @@ def test_a_forged_signature_container_says_it_may_have_been_tampered_with(signed
     pdf = bytearray(signed)
     contents = re.search(rb"/Contents\s*<([0-9a-fA-F]+)>", pdf)
     pdf[contents.start(1):contents.start(1) + 4] = b"0000"
-    with pytest.raises(euamopdf.UserError, match="danificado ou a assinatura foi adulterada"):
-        euamopdf.check_signatures(bytes(pdf))
+    with pytest.raises(docmanager.UserError, match="danificado ou a assinatura foi adulterada"):
+        docmanager.check_signatures(bytes(pdf))
 
 
 def test_the_embedded_govbr_chain_is_the_expected_one_and_a_swapped_file_is_refused(monkeypatch):
-    euamopdf.govbr_chain.cache_clear()
+    docmanager.govbr_chain.cache_clear()
     try:
-        root, intermediates = euamopdf.govbr_chain()
-        assert hashlib.sha256(root.dump()).hexdigest() == euamopdf.GOVBR_ROOT_SHA256
+        root, intermediates = docmanager.govbr_chain()
+        assert hashlib.sha256(root.dump()).hexdigest() == docmanager.GOVBR_ROOT_SHA256
         assert "Raiz do Governo Federal" in root.subject.native["common_name"] and len(intermediates) == 2
-        euamopdf.govbr_chain.cache_clear()
-        monkeypatch.setattr(euamopdf, "GOVBR_ROOT_SHA256", "0" * 64)
+        docmanager.govbr_chain.cache_clear()
+        monkeypatch.setattr(docmanager, "GOVBR_ROOT_SHA256", "0" * 64)
         with pytest.raises(RuntimeError):
-            euamopdf.govbr_chain()
+            docmanager.govbr_chain()
     finally:
         monkeypatch.undo()
-        euamopdf.govbr_chain.cache_clear()
+        docmanager.govbr_chain.cache_clear()
 
 
 def test_the_signatures_route_reports_and_refuses_what_it_cannot_read(client, signed):
@@ -2710,7 +2710,7 @@ def test_rejects_bad_input_with_message(client, action, files, message):
 def test_unexpected_error_gives_generic_message(client, monkeypatch):
     def broken(files, form, tmp):
         raise RuntimeError("/caminho/interno/que/nao/deve/vazar")
-    monkeypatch.setitem(euamopdf.ACTIONS, "merge-pdf", (broken, (".pdf",), True))
+    monkeypatch.setitem(docmanager.ACTIONS, "merge-pdf", (broken, (".pdf",), True))
     r = post(client, "merge-pdf", ("a.pdf", make_pdf()))
     assert r.status_code == 500
     assert "Não foi possível processar" in r.get_data(as_text=True)
@@ -2722,21 +2722,21 @@ def test_unknown_route_is_still_404(client):
 
 
 def test_rejects_upload_over_limit(client, monkeypatch):
-    monkeypatch.setitem(euamopdf.app.config, "MAX_CONTENT_LENGTH", 100)
+    monkeypatch.setitem(docmanager.app.config, "MAX_CONTENT_LENGTH", 100)
     assert post(client, "merge-pdf", ("a.pdf", make_pdf())).status_code == 413
 
 
 def test_parse_pages():
-    assert euamopdf.parse_pages("1-3, 5", 5) == [0, 1, 2, 4]
-    with pytest.raises(euamopdf.UserError):
-        euamopdf.parse_pages("6", 5)
+    assert docmanager.parse_pages("1-3, 5", 5) == [0, 1, 2, 4]
+    with pytest.raises(docmanager.UserError):
+        docmanager.parse_pages("6", 5)
 
 
 # --- Interface ---
 
 def test_index_has_a_button_for_every_tool(client):
     page = client.get("/").get_data(as_text=True)
-    for action in euamopdf.ACTIONS:
+    for action in docmanager.ACTIONS:
         assert f'data-action="{action}"' in page
 
 
@@ -2751,8 +2751,8 @@ def test_page_count(client):
 
 def test_upload_names_cannot_escape_temp_folder(client, tmp_path):
     outside = tmp_path / "fora.pdf"
-    relative = Path(tempfile.gettempdir(), "euamopdf_escapou.pdf")
-    for name in (str(outside), "../euamopdf_escapou.pdf", "..\\euamopdf_escapou.pdf"):
+    relative = Path(tempfile.gettempdir(), "docmanager_escapou.pdf")
+    for name in (str(outside), "../docmanager_escapou.pdf", "..\\docmanager_escapou.pdf"):
         assert post(client, "split-pdf", (name, make_pdf())).status_code == 200
     assert not outside.exists()
     assert not relative.exists()
@@ -2826,14 +2826,14 @@ def test_old_conversion_folders_are_removed_at_startup(tmp_path, monkeypatch):
     import os
     import time
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
-    old, recent, other = tmp_path / "euamopdf-antiga", tmp_path / "euamopdf-recente", tmp_path / "outro-programa"
+    old, recent, other = tmp_path / "docmanager-antiga", tmp_path / "docmanager-recente", tmp_path / "outro-programa"
     for folder in (old, recent, other):
         folder.mkdir()
         (folder / "entrada0.pdf").write_bytes(b"%PDF")
     two_days_ago = time.time() - 2 * 86400
     for folder in (old, other):
         os.utime(folder, (two_days_ago, two_days_ago))
-    euamopdf.remove_leftovers()
+    docmanager.remove_leftovers()
     assert not old.exists()
     assert recent.exists() and other.exists()  # a recente pode ser de outra janela do app aberta
 
@@ -2851,4 +2851,4 @@ def test_free_port_skips_busy_port():
         busy.bind(("127.0.0.1", 0))
         busy.listen()
         port = busy.getsockname()[1]
-        assert euamopdf.free_port(port) != port
+        assert docmanager.free_port(port) != port
