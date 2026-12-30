@@ -58,7 +58,7 @@ def appdir(tmp_path):
     """O AppRun verdadeiro numa pasta com um 'app' que só deixa um rastro. O PATH tem só o que o
     script usa, então o que o teste instalar em bin/ é o único terminal que existe."""
     shutil.copy(APPRUN, tmp_path / 'AppRun')
-    app = tmp_path / 'usr' / 'bin' / 'EuAmoPDF' / 'EuAmoPDF'
+    app = tmp_path / 'usr' / 'bin' / 'DocManager' / 'DocManager'
     app.parent.mkdir(parents=True)
     (tmp_path / 'bin').mkdir()
     for tool in ('sh', 'dirname'):
@@ -93,7 +93,7 @@ def run_apprun(appdir, tty=False, **env):
     return (trace.read_text().splitlines() if trace.exists() else []), done.stdout
 
 
-DUPLO_CLIQUE = {'APPIMAGE': '/opt/EuAmoPDF.AppImage', 'DISPLAY': ':0'}
+DUPLO_CLIQUE = {'APPIMAGE': '/opt/DocManager.AppImage', 'DISPLAY': ':0'}
 
 
 @pytest.mark.parametrize("name, flag", TERMINALS)
@@ -101,13 +101,13 @@ def test_sem_terminal_abre_um_e_roda_o_appimage_dentro_dele(appdir, name, flag):
     fake_terminal(appdir, name)
     trace, _ = run_apprun(appdir, **DUPLO_CLIQUE)
     assert len(trace) == 1 and trace[0].startswith(f'terminal {flag} sh -c ')
-    assert trace[0].endswith('/opt/EuAmoPDF.AppImage')
+    assert trace[0].endswith('/opt/DocManager.AppImage')
 
 
 @pytest.mark.parametrize("code, avisa", [(0, False), (130, False), (143, False), (1, True), (3, True)])
 def test_o_terminal_roda_o_appimage_e_so_avisa_se_ele_parar_com_erro(appdir, code, avisa):
     fake_terminal(appdir, 'x-terminal-emulator', runs_command=True)
-    appimage = appdir / 'EuAmoPDF.AppImage'
+    appimage = appdir / 'DocManager.AppImage'
     script(appimage, f'echo "appimage" >> "$TRACE"\nexit {code}')
     trace, out = run_apprun(appdir, APPIMAGE=str(appimage), DISPLAY=':0')
     assert trace[-1] == 'appimage'
@@ -124,7 +124,7 @@ def test_prefere_o_terminal_do_sistema(appdir):
 @pytest.mark.parametrize("tty, env", [
     (True, DUPLO_CLIQUE),  # já está num terminal
     (False, {'DISPLAY': ':0'}),  # AppDir aberto direto, como no teste do build: não há AppImage para reabrir
-    (False, {'APPIMAGE': '/opt/EuAmoPDF.AppImage'}),  # sem ambiente gráfico
+    (False, {'APPIMAGE': '/opt/DocManager.AppImage'}),  # sem ambiente gráfico
 ], ids=["ja-tem-terminal", "sem-appimage", "sem-display"])
 def test_roda_direto_quando_nao_deve_ou_nao_pode_abrir_terminal(appdir, tty, env):
     fake_terminal(appdir, 'x-terminal-emulator')

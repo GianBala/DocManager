@@ -2860,7 +2860,7 @@ def describe_signature(sig, validate, now, crls, check_revocation, crl_failed, c
         items.append(('Certificado', "Não avaliado: como o conteúdo não confere, o nome do assinante não está comprovado.", None))
     elif cert.issuer.native.get('organization_name') == 'Gov-Br':
         items.append(('Certificado', "O certificado diz ser de uma AC do gov.br que o app não conhece (pode ser uma AC nova, "
-                                     "e então falta atualizar o EuAmoPDF). O nome do assinante não está comprovado.", None))
+                                     "e então falta atualizar o DocManager). O nome do assinante não está comprovado.", None))
     else:
         items.append(('Certificado', "Não foi possível confirmar que o certificado é do gov.br, então o nome do assinante "
                                      "não está comprovado.", None))
@@ -3023,7 +3023,7 @@ if __name__ == '__main__':
             os.environ.pop('LD_LIBRARY_PATH', None)
     remove_leftovers()
     port = free_port()
-    print("O EuAmoPDF vive neste terminal: para encerrar, feche-o ou aperte Ctrl+C.")
+    print("O DocManager vive neste terminal: para encerrar, feche-o ou aperte Ctrl+C.")
     # O Timer aguarda 1 segundo para garantir que o servidor Flask já subiu
     Timer(1, webbrowser.open_new, [f"http://127.0.0.1:{port}/"]).start()
     app.run(host='127.0.0.1', port=port)

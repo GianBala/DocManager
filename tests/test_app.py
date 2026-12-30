@@ -2574,7 +2574,7 @@ def test_a_date_before_the_certificate_existed_is_not_a_valid_signature(signed, 
 def test_a_certificate_that_claims_to_be_from_an_unknown_govbr_authority_asks_for_an_update(pki, govbr):
     unknown = certs.new_authority("AC Final do Governo Federal do Brasil v9", org="Gov-Br")
     [entry] = euamopdf.check_signatures(sign_pdf_with(pki.issue(unknown)))
-    assert entry["veredito"] == "atencao" and "falta atualizar o EuAmoPDF" in row(entry, "Certificado")["texto"]
+    assert entry["veredito"] == "atencao" and "falta atualizar o DocManager" in row(entry, "Certificado")["texto"]
 
 
 def test_the_name_shown_has_no_control_or_direction_characters_and_a_limited_size(pki, govbr):

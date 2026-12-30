@@ -34,8 +34,8 @@ jobs:
       - run: python packaging/build.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
-          name: EuAmoPDF-${{ runner.os }}
-          path: dist/EuAmoPDF*
+          name: DocManager-${{ runner.os }}
+          path: dist/DocManager*
           compression-level: 0  # já vêm comprimidos
 
   publicar:
@@ -50,7 +50,7 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Somas de verificação, para quem baixa conferir o arquivo
-        run: cd dist && sha256sum EuAmoPDF* > SHA256SUMS
+        run: cd dist && sha256sum DocManager* > SHA256SUMS
       - run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

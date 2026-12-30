@@ -94,10 +94,10 @@ No Windows, use `venv\Scripts\pip` e `venv\Scripts\python`. O navegador abre soz
 
 Para usar sem instalar Python nem nada do `pip`, baixe o arquivo do seu sistema na página de [Releases](https://github.com/GianBala/EuAmoPDF/releases). Tudo já vem dentro dele: o Python, as bibliotecas, os idiomas do OCR (português e inglês) e o modelo do Remover fundo, que então funciona offline desde a primeira vez.
 
-- **Linux:** `chmod +x EuAmoPDF.AppImage && ./EuAmoPDF.AppImage`. Com dois cliques no arquivo ele abre um terminal sozinho (usa o terminal padrão do sistema, ou o `gnome-terminal`, `konsole`, `xfce4-terminal` ou `xterm`). Se ele reclamar do FUSE, rode com `--appimage-extract-and-run` ou instale o `libfuse2`.
-- **Windows:** dê dois cliques em `EuAmoPDF.exe`. Como o arquivo não é assinado, o SmartScreen avisa: clique em **Mais informações** e depois em **Executar assim mesmo**. Ele leva alguns segundos para abrir, porque se descompacta na pasta temporária a cada vez.
+- **Linux:** `chmod +x DocManager.AppImage && ./DocManager.AppImage`. Com dois cliques no arquivo ele abre um terminal sozinho (usa o terminal padrão do sistema, ou o `gnome-terminal`, `konsole`, `xfce4-terminal` ou `xterm`). Se ele reclamar do FUSE, rode com `--appimage-extract-and-run` ou instale o `libfuse2`.
+- **Windows:** dê dois cliques em `DocManager.exe`. Como o arquivo não é assinado, o SmartScreen avisa: clique em **Mais informações** e depois em **Executar assim mesmo**. Ele leva alguns segundos para abrir, porque se descompacta na pasta temporária a cada vez.
 
-Cada release traz também o `SHA256SUMS`, com a soma de verificação dos dois arquivos. Para conferir que o arquivo baixado é o que saiu do GitHub: `sha256sum -c SHA256SUMS --ignore-missing` no Linux, ou `certutil -hashfile EuAmoPDF.exe SHA256` no Windows, comparando com a linha dele.
+Cada release traz também o `SHA256SUMS`, com a soma de verificação dos dois arquivos. Para conferir que o arquivo baixado é o que saiu do GitHub: `sha256sum -c SHA256SUMS --ignore-missing` no Linux, ou `certutil -hashfile DocManager.exe SHA256` no Windows, comparando com a linha dele.
 
 O navegador abre sozinho. O app fica preso ao terminal (a janela preta, no Windows): fechá-lo encerra o processo, e `Ctrl+C` nele também.
 
@@ -107,7 +107,7 @@ Para gerar os arquivos, o PyInstaller precisa rodar em cada sistema: o AppImage 
 
 ```bash
 pip install -r requirements-build.txt
-python packaging/build.py    # cria dist/EuAmoPDF.AppImage (Linux) ou dist/EuAmoPDF.exe (Windows)
+python packaging/build.py    # cria dist/DocManager.AppImage (Linux) ou dist/DocManager.exe (Windows)
 ```
 
 No fim, o script abre o arquivo pronto e converte alguns documentos de teste, para o build falhar se faltar algo dentro dele. O workflow [Executáveis](.github/workflows/executaveis.yml) faz isso nos dois sistemas: uma tag `v*` publica os dois arquivos em Releases, e **Actions → Executáveis → Run workflow** os deixa como artefatos do run.
