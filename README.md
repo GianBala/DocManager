@@ -1,6 +1,6 @@
 <div align="center">
 
-# Eu❤️PDF
+# DocManager
 
 **Ferramentas de PDF que rodam no seu computador.**<br>
 Juntar, dividir, comprimir, converter, OCR, senha e remover o fundo de imagens, sem enviar nenhum arquivo para a internet.
@@ -17,10 +17,10 @@ Juntar, dividir, comprimir, converter, OCR, senha e remover o fundo de imagens, 
 
 ---
 
-Os sites de PDF cobram pelas funções mais úteis e recebem uma cópia de tudo o que você envia: contratos, documentos pessoais, boletos. O EuAmoPDF faz o mesmo trabalho **na sua máquina**. Ele abre no navegador, mas o servidor é local, só aceita conexões do próprio computador, e cada arquivo é apagado assim que a conversão termina.
+Os sites de PDF cobram pelas funções mais úteis e recebem uma cópia de tudo o que você envia: contratos, documentos pessoais, boletos. O DocManager faz o mesmo trabalho **na sua máquina**. Ele abre no navegador, mas o servidor é local, só aceita conexões do próprio computador, e cada arquivo é apagado assim que a conversão termina.
 
 <p align="center">
-  <img src="docs/imagens/tela.png" alt="Página inicial do EuAmoPDF com as ferramentas agrupadas em Organizar, Converter para PDF, Converter de PDF, Otimizar, Imagens, Editar e Segurança" width="80%">
+  <img src="docs/imagens/tela.png" alt="Página inicial do DocManager, com a área para soltar os arquivos, a busca, as abas por categoria e os cartões das ferramentas" width="80%">
 </p>
 
 ## O que faz
@@ -123,7 +123,7 @@ A maior parte das ferramentas funciona só com o que o `pip` instala. Duas preci
 
 No Windows, o LibreOffice e o Tesseract são encontrados na pasta padrão de instalação (`Program Files`), mesmo fora do `PATH`.
 
-O **Remover fundo** não precisa de nada a instalar: na primeira vez, o app baixa sozinho o modelo de IA ([ISNet](https://github.com/xuebinqin/DIS), 170 MB) para `~/.cache/euamopdf` no Linux ou `%LOCALAPPDATA%\euamopdf` no Windows, e confere o arquivo pelo SHA-256. Depois disso funciona sem internet, e as imagens nunca saem do computador. No [executável](#executável-appimage-e-exe) o modelo já vem dentro. O modelo usa cerca de 800 MB de memória enquanto trabalha e leva por volta de 1 segundo por foto.
+O **Remover fundo** não precisa de nada a instalar: na primeira vez, o app baixa sozinho o modelo de IA ([ISNet](https://github.com/xuebinqin/DIS), 170 MB) para `~/.cache/docmanager` no Linux ou `%LOCALAPPDATA%\docmanager` no Windows, e confere o arquivo pelo SHA-256. Depois disso funciona sem internet, e as imagens nunca saem do computador. No [executável](#executável-appimage-e-exe) o modelo já vem dentro. O modelo usa cerca de 800 MB de memória enquanto trabalha e leva por volta de 1 segundo por foto.
 
 ## Como funciona
 

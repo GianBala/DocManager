@@ -2073,7 +2073,7 @@ def bg_model_path():
     if path := bundled('isnet-general-use.onnx'):
         return path
     base = os.environ.get('LOCALAPPDATA') or os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache'
-    return Path(base) / 'euamopdf' / 'isnet-general-use.onnx'
+    return Path(base) / 'docmanager' / 'isnet-general-use.onnx'
 
 
 def download_bg_model(path):
@@ -2466,7 +2466,7 @@ def process_uploads(action, work):
     _, accepted, multiple = ACTIONS[action]
     files = [f for f in request.files.getlist('file') if f.filename]
     check_uploads(files, accepted, multiple)
-    with tempfile.TemporaryDirectory(prefix='euamopdf-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='docmanager-') as tmp:
         tmp = Path(tmp)
         saved = save_uploads(files, tmp)
         if any(path.stat().st_size == 0 for path, _ in saved):
@@ -2996,7 +2996,7 @@ def remove_leftovers(max_age=86400):
     meio de uma conversão não passa pela limpeza, e o documento ficava lá (no Windows, ninguém limpa).
     Só as de mais de um dia: as recentes podem ser de outra janela do app aberta."""
     limit = time.time() - max_age
-    for folder in Path(tempfile.gettempdir()).glob('euamopdf-*'):
+    for folder in Path(tempfile.gettempdir()).glob('docmanager-*'):
         try:
             if folder.is_dir() and folder.stat().st_mtime < limit:
                 shutil.rmtree(folder, ignore_errors=True)
