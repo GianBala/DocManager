@@ -22,4 +22,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pip-audit==2.10.1
-      - run: pip-audit -r requirements.txt
+      # CVE-2026-137940: uma divisão no ImageMath do Pillow derruba o processo. Nem o app nem as dependências
+      # usam o ImageMath, e a falha atinge todas as versões até a 13.0.0, sem correção publicada.
+      # Remova a exceção quando sair um Pillow mais novo que a 13.0.0.
+      - run: pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
